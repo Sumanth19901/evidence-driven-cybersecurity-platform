@@ -1,2 +1,58 @@
-# evidence-driven-cybersecurity-platform
-Evidence-driven cybersecurity platform that detects suspicious activity, correlates events into incidents, and helps analysts investigate with timelines, risk scores, and response guidance
+# Evidence-Driven Cybersecurity Investigation Platform
+
+A dependency-free Node.js application that accepts security events, applies deterministic detection rules, groups related events into incidents, and presents evidence, timelines, risk scores, and response recommendations in a browser dashboard.
+
+## Requirements
+
+- Node.js 22 or newer
+- No third-party npm packages are required
+
+## Run locally
+
+1. Clone the repository and change into its directory.
+2. Configure a bootstrap account before the first run. In PowerShell:
+
+   ```powershell
+   $env:BOOTSTRAP_ADMIN_USERNAME = "admin"
+   $env:BOOTSTRAP_ADMIN_PASSWORD = Read-Host "Choose a password (16+ characters)"
+   ```
+
+   `Read-Host` avoids putting the password in shell command history. The app also supports `BOOTSTRAP_ANALYST_USERNAME` / `BOOTSTRAP_ANALYST_PASSWORD` and `BOOTSTRAP_INGESTOR_USERNAME` / `BOOTSTRAP_INGESTOR_PASSWORD`. A username and password must be supplied together. Bootstrap accounts are created only when the user store is empty; password hashes, not clear-text passwords, are persisted.
+3. Start the app with `npm start` (or `node src/server.js`).
+4. Open `http://127.0.0.1:3000` and sign in with the configured username and password. The default port is 3000; set `PORT` to change it.
+
+The JSON store defaults to `data/platform-store.json`; set `DATA_FILE` to choose another path. The file is local application data and should not be committed or used as a shared production database. The app does not create built-in demo users. Without bootstrap account variables, an empty installation has no login account.
+
+## Checks
+
+```sh
+node --test
+node scripts/build.js
+```
+
+The build syntax-checks source and browser JavaScript and writes generated assets to the ignored `dist/` directory. No dependency installation is needed.
+
+## Configuration
+
+| Variable | Purpose |
+| --- | --- |
+| `NODE_ENV` | Runtime mode; production requires `AUTH_SECRET` with at least 32 characters. |
+| `AUTH_SECRET` | Token signing secret. Development generates an in-memory random secret at each start; existing sessions expire when the app restarts. |
+| `BOOTSTRAP_ADMIN_USERNAME` / `BOOTSTRAP_ADMIN_PASSWORD` | Optional first-run administrator. Password must be at least 16 characters. |
+| `BOOTSTRAP_ANALYST_USERNAME` / `BOOTSTRAP_ANALYST_PASSWORD` | Optional first-run analyst. |
+| `BOOTSTRAP_INGESTOR_USERNAME` / `BOOTSTRAP_INGESTOR_PASSWORD` | Optional first-run event ingestor. |
+| `HOST`, `PORT` | Bind address and port. |
+| `DATA_FILE` | JSON persistence file path. |
+| `MAX_BODY_BYTES` | Maximum API request body size. |
+| `CORRELATION_WINDOW_MS` | Event-correlation time window. |
+
+For a hosted deployment, use a supported secret manager, set a stable strong `AUTH_SECRET`, provision accounts securely, use HTTPS and a durable private data store, and review security before exposing the service publicly. This repository ships a single-process JSON-backed application and should be treated as a local/demo platform pending production hardening.
+
+## Architecture
+
+The backend is native `node:http` ESM. API routes authenticate and authorize requests, validate events, detect threats, correlate events, and build incident evidence. `src/persistence/store.js` keeps collections in memory and can persist them to a JSON file. `public/` contains the vanilla HTML/CSS/JavaScript analyst interface. See [AGENTS.md](AGENTS.md) and [architecture diagram](docs/architecture.svg).
+
+## Project evidence
+
+See [Codex evidence pack](docs/CODEX_EVIDENCE.md) for the documented development lifecycle, verified capabilities, tools and model disclosure, and verification record.
+
