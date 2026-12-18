@@ -1,8 +1,29 @@
 import crypto from 'node:crypto';
+import { paginationMetadata, parsePagination } from '../pagination.js';
 
 const VALID_INCIDENT_STATUSES = new Set(['open', 'investigating', 'contained', 'resolved', 'false_positive']);
 
 export function handleListIncidents(query, store) {
+  const pagination = parsePagination(query);
+  if (pagination.error) {
+    return { statusCode: 400, body: { error: pagination.error } };
+  }
+  if (pagination.requested) {
+    const result = store.listIncidentsPage({
+      status: query.status || null,
+      severity: query.severity || null,
+      pageSize: pagination.pageSize,
+      offset: pagination.offset
+    });
+    return {
+      statusCode: 200,
+      body: {
+        incidents: result.incidents,
+        pagination: paginationMetadata(pagination.page, pagination.pageSize, result.total)
+      }
+    };
+  }
+
   let incidents = store.listIncidents();
   if (query.status) {
     incidents = incidents.filter((inc) => inc.status === query.status);

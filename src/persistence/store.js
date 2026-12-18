@@ -198,6 +198,27 @@ export function createStore({
       const row = database.prepare('SELECT payload FROM events WHERE id = ?').get(id);
       return row ? assertStoredEventIntegrity(readPayload(row)) : null;
     },
+    listEventsPage({ eventType = null, severity = null, pageSize, offset }) {
+      const filters = [];
+      const params = [];
+      if (eventType) {
+        filters.push('event_type = ?');
+        params.push(eventType);
+      }
+      if (severity) {
+        filters.push('severity = ?');
+        params.push(severity);
+      }
+      const whereClause = filters.length > 0 ? ` WHERE ${filters.join(' AND ')}` : '';
+      const total = database
+        .prepare(`SELECT COUNT(*) AS total FROM events${whereClause}`)
+        .get(...params).total;
+      const events = database
+        .prepare(`SELECT payload FROM events${whereClause} ORDER BY timestamp DESC, rowid ASC LIMIT ? OFFSET ?`)
+        .all(...params, pageSize, offset)
+        .map((row) => assertStoredEventIntegrity(readPayload(row)));
+      return { events, total };
+    },
     listEvents() {
       return database
         .prepare('SELECT payload FROM events ORDER BY rowid')
@@ -222,6 +243,29 @@ export function createStore({
     },
     listIncidents() {
       return database.prepare('SELECT payload FROM incidents ORDER BY rowid').all().map(readPayload);
+    },
+    listIncidentsPage({ status = null, severity = null, pageSize, offset }) {
+      const filters = [];
+      const params = [];
+      if (status) {
+        filters.push('status = ?');
+        params.push(status);
+      }
+      if (severity) {
+        filters.push('severity = ?');
+        params.push(severity);
+      }
+      const whereClause = filters.length > 0 ? ` WHERE ${filters.join(' AND ')}` : '';
+      const total = database
+        .prepare(`SELECT COUNT(*) AS total FROM incidents${whereClause}`)
+        .get(...params).total;
+      const incidents = database
+        .prepare(
+          `SELECT payload FROM incidents${whereClause} ORDER BY risk_score DESC, rowid ASC LIMIT ? OFFSET ?`
+        )
+        .all(...params, pageSize, offset)
+        .map(readPayload);
+      return { incidents, total };
     },
     addEvidence(item) {
       saveEvidenceRecord(item);

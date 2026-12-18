@@ -1,4 +1,5 @@
 import { processSecurityEvent } from '../../investigation/investigationPipeline.js';
+import { paginationMetadata, parsePagination } from '../pagination.js';
 
 export function handleIngestEvent(body, store, config, user) {
   const result = processSecurityEvent(body, store, config, user);
@@ -16,6 +17,26 @@ export function handleIngestEvent(body, store, config, user) {
 }
 
 export function handleListEvents(query, store) {
+  const pagination = parsePagination(query);
+  if (pagination.error) {
+    return { statusCode: 400, body: { error: pagination.error } };
+  }
+  if (pagination.requested) {
+    const result = store.listEventsPage({
+      eventType: query.eventType ? String(query.eventType).toLowerCase() : null,
+      severity: query.severity ? String(query.severity).toLowerCase() : null,
+      pageSize: pagination.pageSize,
+      offset: pagination.offset
+    });
+    return {
+      statusCode: 200,
+      body: {
+        events: result.events,
+        pagination: paginationMetadata(pagination.page, pagination.pageSize, result.total)
+      }
+    };
+  }
+
   let events = store.listEvents();
   if (query.eventType) {
     const target = String(query.eventType).toLowerCase();
