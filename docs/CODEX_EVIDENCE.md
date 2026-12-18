@@ -83,11 +83,12 @@ Before presenting this as a public competition entry, review every published fil
 - **Reasoning effort:** The runtime did not expose a reasoning-effort label; no value is inferred.
 - **Branch:** `codex/phase2-sqlite`.
 - **Inspected existing UI:** The vanilla dashboard already had incident search/severity/status filters, a risk-ranked queue, evidence and timeline details, risk factors, empty and error messages, responsive breakpoints, visible keyboard focus styles, a reduced-motion control, and DOM construction using `textContent`/`replaceChildren` rather than `innerHTML`.
-- **Change:** Added an announced “Loading incidents…” queue state, marked the queue `aria-busy` during the request, disabled refresh while loading, and restored the queue/refresh state after either success or failure. No API contract changed.
-- **Test-first evidence:** New in-memory DOM harness tests in `test/dashboard-ui.test.js` first failed because the queue did not expose loading/busy feedback and left the busy state absent after a failed request. After the fix, the loading and failure-state tests passed. Two more tests characterize the existing empty state and literal-text rendering of untrusted titles; a source assertion guards against `innerHTML` and `insertAdjacentHTML` sinks.
-- **Verification:** `node --test` passed: 39 tests, 0 failures. `node scripts/build.js` succeeded in an isolated temporary copy: 22 JavaScript files checked and 27 output files. The existing `dist/` was not touched. No dependencies were installed and no service or database migration was run.
+- **Changes:** Added an announced “Loading incidents…” queue state, marked the queue `aria-busy` during the request, disabled refresh while loading, and restored the queue/refresh state after either success or failure. Changed the primary accent and critical-badge text colors to meet WCAG AA normal-text contrast. No API contract changed.
+- **Test-first evidence:** The in-memory DOM tests in `test/dashboard-ui.test.js` first failed because the queue lacked loading/busy feedback and the existing primary-action contrast was below 4.5:1. After the fixes, tests verify loading/error/empty states, literal-text rendering of untrusted incident titles, absence of `innerHTML`/`insertAdjacentHTML`, and 4.5:1 contrast for the primary button and all severity badges.
+- **Verification:** `node --test` passed: 40 tests, 0 failures. `node scripts/build.js` succeeded in an isolated temporary copy: 22 JavaScript files checked and 27 output files. The existing `dist/` was not touched. No dependencies were installed and no service or database migration was run.
 - **Commits:**
   - Incident queue loading/busy state: `c4e941cd22adfeaa0b92ae387554e4caf4bffa6d`
   - Dashboard state and safe-rendering coverage: `8bda959a8b98911397f6a1e017e8ae5e054ea1e4`
+  - WCAG AA contrast corrections and regression check: `352e38025a51c9d088a15c57675a909d07150649`
 - **Scope:** This dashboard UX fix is complete. Further changes in Phase 3 are not started; Phase 4 3D visualization and Phase 5 automation/release are not started.
 
