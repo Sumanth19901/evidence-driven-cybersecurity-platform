@@ -2,7 +2,7 @@
 
 ## Project and lifecycle
 
-- **Repository:** local checkout at `D:\geeks for geeks`.
+- **Repository:** local checkout at `the working checkout`.
 - **Project:** Evidence-Driven Cybersecurity Intelligence & Investigation Platform.
 - **Lifecycle stages recorded in this work:** repository identification and source review; architecture/UI exploration; hard-coded development credential review; bootstrap-account hardening; release/setup documentation. This pack records only stages visible in the current project history and working session.
 - **Public repository:** [Sumanth19901/evidence-driven-cybersecurity-platform](https://github.com/Sumanth19901/evidence-driven-cybersecurity-platform), created for this project. This clean publication intentionally starts with a sanitized public history because earlier local commits contain fixed demo credentials. The original local checkout history is left untouched.
