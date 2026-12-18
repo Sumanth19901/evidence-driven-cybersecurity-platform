@@ -351,10 +351,17 @@ function renderIncidents() {
 async function loadIncidents() {
   if (!authToken) {
     allIncidents = [];
+    refreshBtn.disabled = false;
+    incidentsList.setAttribute('aria-busy', 'false');
     renderThreatGlobe([], false);
     renderIncidents();
     return;
   }
+
+  refreshBtn.disabled = true;
+  incidentsList.setAttribute('aria-busy', 'true');
+  incidentFilterSummary.textContent = 'Loading incidents…';
+  incidentsList.replaceChildren(el('p', 'muted', 'Loading incidents…'));
   try {
     const data = await apiFetch('/api/incidents');
     allIncidents = Array.isArray(data.incidents) ? data.incidents : [];
@@ -365,6 +372,9 @@ async function loadIncidents() {
     renderThreatGlobe([], true, true);
     incidentFilterSummary.textContent = 'Unable to load incidents.';
     incidentsList.replaceChildren(el('p', 'muted', err.message));
+  } finally {
+    refreshBtn.disabled = false;
+    incidentsList.setAttribute('aria-busy', 'false');
   }
 }
 
