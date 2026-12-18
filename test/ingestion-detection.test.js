@@ -163,3 +163,28 @@ test('CURRENT BEHAVIOUR: threat detection RULE-001 triggers on the 5th auth fail
   assert.ok(fifth.incident.eventIds.includes(fifth.event.id));
 });
 
+test('RULE-001 counts auth_failure events when outcome is omitted', () => {
+  const store = createStore({ filePath: null });
+  const config = loadConfig({ dataFile: null });
+  const results = [];
+
+  for (let i = 1; i <= 5; i += 1) {
+    results.push(
+      processSecurityEvent(
+        {
+          eventType: 'auth_failure',
+          source: 'vpn',
+          timestamp: `2026-05-01T11:0${i}:00Z`,
+          actor: 'alice',
+          sourceIp: '198.51.100.100'
+        },
+        store,
+        config
+      )
+    );
+  }
+
+  assert.equal(results.slice(0, 4).some((result) => result.findings.some((finding) => finding.ruleId === 'RULE-001')), false);
+  assert.ok(results[4].findings.some((finding) => finding.ruleId === 'RULE-001'));
+});
+

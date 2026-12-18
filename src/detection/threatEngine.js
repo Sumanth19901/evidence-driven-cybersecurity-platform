@@ -20,7 +20,9 @@ export function analyzeEvent(event, store) {
       (event.eventType.includes('auth') && (event.outcome === 'failure' || event.outcome === 'denied')))
   ) {
     const recentFailures = store.listEvents().filter((prev) => {
-      if (prev.outcome !== 'failure' && prev.outcome !== 'denied') return false;
+      const outcomeIndicatesFailure = prev.outcome === 'failure' || prev.outcome === 'denied';
+      const typeIndicatesFailure = prev.eventType === 'auth_failure' && prev.outcome === 'unknown';
+      if (!outcomeIndicatesFailure && !typeIndicatesFailure) return false;
       if (!prev.eventType.includes('auth')) return false;
       const diff = Math.abs(eventTime - new Date(prev.timestamp).getTime());
       if (diff > BRUTE_FORCE_WINDOW_MS) return false;
