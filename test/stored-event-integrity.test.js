@@ -26,10 +26,17 @@ test('createStore verifies persisted event payload hashes and rejects modified s
     assert.equal(reopenedStore.getEventById(ingested.event.id).payloadHash, ingested.event.payloadHash);
 
     const persisted = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    persisted.events[0].actor = 'tampered-actor';
-    fs.writeFileSync(filePath, JSON.stringify(persisted), 'utf8');
+    const alteredPayload = structuredClone(persisted);
+    alteredPayload.events[0].actor = 'tampered-actor';
+    fs.writeFileSync(filePath, JSON.stringify(alteredPayload), 'utf8');
 
     assert.throws(() => createStore({ filePath }), /stored event payload hash verification failed/i);
+
+    const alteredFingerprint = structuredClone(persisted);
+    alteredFingerprint.events[0].fingerprint = 'f'.repeat(64);
+    fs.writeFileSync(filePath, JSON.stringify(alteredFingerprint), 'utf8');
+
+    assert.throws(() => createStore({ filePath }), /stored event fingerprint verification failed/i);
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }

@@ -51,6 +51,17 @@ export function verifyEventPayloadHash(event) {
   return hashNormalizedEvent(normalized) === event.payloadHash;
 }
 
+export function verifyEventFingerprint(event) {
+  if (!event || typeof event !== 'object' || Array.isArray(event)) return false;
+  if (typeof event.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(event.fingerprint)) return false;
+
+  const fingerprintSource = event.externalId
+    ? `${event.source}:${event.externalId}`
+    : `${event.source}:${event.eventType}:${event.timestamp}:${event.actor}:${event.sourceIp ?? ''}:${event.host ?? ''}:${event.targetResource ?? ''}:${event.action}:${event.outcome}:${event.bytesOut}:${event.commandLine ?? ''}`;
+  const expected = crypto.createHash('sha256').update(fingerprintSource).digest('hex');
+  return expected === event.fingerprint;
+}
+
 export function validateAndNormalizeEvent(rawEvent) {
   if (!rawEvent || typeof rawEvent !== 'object' || Array.isArray(rawEvent)) {
     throw new ValidationError('Event payload must be a JSON object');
