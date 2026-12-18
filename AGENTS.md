@@ -10,8 +10,10 @@ Node.js `>=22.13.0` (ESM, zero npm dependencies), `node:http`, `node:crypto`, `n
 - `src/persistence/schema.sql`: SQLite tables and query indexes.
 - `src/auth/authService.js`: `hashPassword`, `verifyPassword`, `createToken`, `verifyToken`, `authenticateRequest`, `hasRequiredRole`.
 - `src/api/router.js`: `createRouter` API routing, JSON body parser, error handling, static asset serving.
+- `src/api/pagination.js`: validation and metadata for optional `page` / `pageSize` query parameters.
 - `src/api/routes/healthRoutes.js`: `handleHealth` service health and entity count endpoint.
 - `src/api/routes/authRoutes.js`: `handleLogin`, `handleMe` authentication endpoints.
+- `src/api/routes/auditRoutes.js`: admin-only audit log listing endpoint.
 - `src/api/routes/eventRoutes.js`: `handleIngestEvent`, `handleListEvents` security event endpoints.
 - `src/api/routes/incidentRoutes.js`: `handleListIncidents`, `handleGetIncident`, `handleUpdateIncident` analyst incident endpoints.
 - `src/ingestion/eventValidator.js`: `ValidationError`, `validateAndNormalizeEvent` schema normalization and hashing.

@@ -7,6 +7,8 @@ A dependency-free Node.js application that accepts security events, applies dete
 - Node.js 22.13.0 or newer (`node:sqlite` is required)
 - No third-party npm packages are required
 
+Node's built-in SQLite module is still experimental and may emit an `ExperimentalWarning`; see the [Node.js SQLite documentation](https://nodejs.org/api/sqlite.html).
+
 ## Run locally
 
 1. Clone the repository and change into its directory.
@@ -52,6 +54,12 @@ For a hosted deployment, use a supported secret manager, set a stable strong `AU
 ## Architecture
 
 The backend is native `node:http` ESM. API routes authenticate and authorize requests, validate events, detect threats, correlate events, and build incident evidence. `src/persistence/store.js` stores application records in SQLite using Node's built-in `node:sqlite` module; the JSON store is retained as a one-time migration source. `public/` contains the vanilla HTML/CSS/JavaScript analyst interface. See [AGENTS.md](AGENTS.md) and [architecture diagram](docs/architecture.svg).
+
+## API notes
+
+- `GET /api/events` and `GET /api/incidents` retain their existing full-list response when pagination parameters are omitted. Add `page` and/or `pageSize` to request a page; paginated responses include `pagination` metadata. `pageSize` ranges from 1 to 100 and defaults to 50 when pagination is requested.
+- Event pagination supports the existing `eventType` and `severity` filters. Incident pagination supports the existing `status` and `severity` filters.
+- `GET /api/audit-logs` is restricted to the admin role.
 
 ## Project evidence
 

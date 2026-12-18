@@ -3,6 +3,7 @@ import path from 'node:path';
 import { authenticateRequest, hasRequiredRole } from '../auth/authService.js';
 import { handleHealth } from './routes/healthRoutes.js';
 import { handleLogin, handleMe } from './routes/authRoutes.js';
+import { handleListAuditLogs } from './routes/auditRoutes.js';
 import { handleIngestEvent, handleListEvents } from './routes/eventRoutes.js';
 import {
   handleGetIncident,
@@ -136,6 +137,16 @@ export function createRouter({ store, config, publicDir }) {
 
       if (req.method === 'GET' && pathname === '/api/auth/me') {
         const result = handleMe(user);
+        sendJson(res, result.statusCode, result.body);
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/audit-logs') {
+        if (!hasRequiredRole(user, ['admin'])) {
+          sendJson(res, 403, { error: 'Insufficient permissions' });
+          return;
+        }
+        const result = handleListAuditLogs(store);
         sendJson(res, result.statusCode, result.body);
         return;
       }
