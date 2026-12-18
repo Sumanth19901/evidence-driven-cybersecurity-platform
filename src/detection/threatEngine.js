@@ -1,5 +1,5 @@
 const SUSPICIOUS_COMMAND_PATTERNS = [
-  /powershell\s+-enc/i,
+  /\bpowershell(?:\.exe)?\s+-(?:e|enc|encodedcommand)\b/i,
   /mimikatz/i,
   /curl\s+.*\|\s*(sh|bash)/i,
   /nc\s+-e/i,

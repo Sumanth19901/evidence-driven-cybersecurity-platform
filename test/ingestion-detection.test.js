@@ -127,6 +127,24 @@ test('CURRENT BEHAVIOUR: threat detection triggers RULE-002, RULE-003, RULE-004,
   assert.ok(analyzeEvent(critDenied, store).some((f) => f.ruleId === 'RULE-005'));
 });
 
+test('RULE-004 detects encoded PowerShell commands for both executable names and flag forms', () => {
+  const store = createStore({ filePath: null });
+  for (const executable of ['powershell', 'powershell.exe']) {
+    for (const flag of ['-e', '-enc', '-EncodedCommand']) {
+      const event = validateAndNormalizeEvent({
+        eventType: 'process_start',
+        source: 'edr',
+        timestamp: '2026-05-01T10:04:00Z',
+        commandLine: `${executable} ${flag} SQBFAFgA`
+      });
+      assert.ok(
+        analyzeEvent(event, store).some((finding) => finding.ruleId === 'RULE-004'),
+        `Expected RULE-004 for ${executable} ${flag}`
+      );
+    }
+  }
+});
+
 test('CURRENT BEHAVIOUR: threat detection RULE-001 triggers on the 5th auth failure and links all 5 events to the incident', () => {
   const store = createStore({ filePath: null });
   const config = loadConfig({ dataFile: null });
