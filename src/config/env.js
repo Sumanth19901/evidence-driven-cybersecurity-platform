@@ -26,10 +26,20 @@ export function loadConfig(overrides = {}) {
   const nodeEnv = overrides.nodeEnv ?? process.env.NODE_ENV ?? 'development';
   const port = Number(overrides.port ?? process.env.PORT ?? 3000);
   const host = overrides.host ?? process.env.HOST ?? '127.0.0.1';
-  const dataFile =
-    overrides.dataFile !== undefined
-      ? overrides.dataFile
-      : process.env.DATA_FILE ?? path.resolve(process.cwd(), 'data', 'platform-store.json');
+  const legacyJsonFile =
+    overrides.legacyJsonFile !== undefined
+      ? overrides.legacyJsonFile
+      : overrides.dataFile !== undefined
+        ? overrides.dataFile
+        : process.env.LEGACY_DATA_FILE ??
+          process.env.DATA_FILE ??
+          path.resolve(process.cwd(), 'data', 'platform-store.json');
+  const databaseFile =
+    overrides.databaseFile !== undefined
+      ? overrides.databaseFile
+      : overrides.dataFile === null
+        ? null
+        : process.env.DATABASE_FILE ?? path.resolve(process.cwd(), 'data', 'platform-store.sqlite');
   const rawAuthSecret = overrides.authSecret ?? process.env.AUTH_SECRET;
   const hasAuthSecret = rawAuthSecret !== undefined && rawAuthSecret !== null && String(rawAuthSecret).trim() !== '';
   if (nodeEnv === 'production' && (!hasAuthSecret || String(rawAuthSecret).length < 32)) {
@@ -47,7 +57,9 @@ export function loadConfig(overrides = {}) {
     nodeEnv,
     port,
     host,
-    dataFile,
+    dataFile: legacyJsonFile,
+    databaseFile,
+    legacyJsonFile,
     authSecret,
     bootstrapUsers,
     maxBodyBytes,

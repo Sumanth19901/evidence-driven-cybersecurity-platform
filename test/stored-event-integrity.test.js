@@ -3,15 +3,27 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { createStore } from '../src/persistence/store.js';
 import { ingestEvent } from '../src/ingestion/ingestionService.js';
 
-test('createStore verifies persisted event payload hashes and rejects modified stored events', () => {
+function assertStoredReadFails(databasePath, pattern) {
+  const store = createStore({ databasePath });
+  try {
+    assert.throws(() => store.listEvents(), pattern);
+  } finally {
+    store.close();
+  }
+}
+
+test('createStore verifies persisted event hashes when reading and detects modified stored events', () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'event-integrity-'));
-  const filePath = path.join(tempDir, 'store.json');
+  const databasePath = path.join(tempDir, 'store.sqlite');
+  let store;
+  let reopenedStore;
 
   try {
-    const store = createStore({ filePath });
+    store = createStore({ databasePath });
     const ingested = ingestEvent(
       {
         eventType: 'auth_failure',
@@ -21,23 +33,39 @@ test('createStore verifies persisted event payload hashes and rejects modified s
       },
       store
     );
+    store.close();
+    store = null;
 
-    const reopenedStore = createStore({ filePath });
+    reopenedStore = createStore({ databasePath });
     assert.equal(reopenedStore.getEventById(ingested.event.id).payloadHash, ingested.event.payloadHash);
+    reopenedStore.close();
+    reopenedStore = null;
 
-    const persisted = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    const alteredPayload = structuredClone(persisted);
-    alteredPayload.events[0].actor = 'tampered-actor';
-    fs.writeFileSync(filePath, JSON.stringify(alteredPayload), 'utf8');
+    const database = new DatabaseSync(databasePath);
+    const persisted = JSON.parse(
+      database.prepare('SELECT payload FROM events WHERE id = ?').get(ingested.event.id).payload
+    );
+    const alteredPayload = { ...persisted, actor: 'tampered-actor' };
+    database.prepare('UPDATE events SET payload = ? WHERE id = ?').run(
+      JSON.stringify(alteredPayload),
+      ingested.event.id
+    );
+    database.close();
 
-    assert.throws(() => createStore({ filePath }), /stored event payload hash verification failed/i);
+    assertStoredReadFails(databasePath, /stored event payload hash verification failed/i);
 
-    const alteredFingerprint = structuredClone(persisted);
-    alteredFingerprint.events[0].fingerprint = 'f'.repeat(64);
-    fs.writeFileSync(filePath, JSON.stringify(alteredFingerprint), 'utf8');
+    const reopenedDatabase = new DatabaseSync(databasePath);
+    const alteredFingerprint = { ...persisted, fingerprint: 'f'.repeat(64) };
+    reopenedDatabase.prepare('UPDATE events SET payload = ? WHERE id = ?').run(
+      JSON.stringify(alteredFingerprint),
+      ingested.event.id
+    );
+    reopenedDatabase.close();
 
-    assert.throws(() => createStore({ filePath }), /stored event fingerprint verification failed/i);
+    assertStoredReadFails(databasePath, /stored event fingerprint verification failed/i);
   } finally {
+    store?.close();
+    reopenedStore?.close();
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });

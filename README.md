@@ -4,7 +4,7 @@ A dependency-free Node.js application that accepts security events, applies dete
 
 ## Requirements
 
-- Node.js 22 or newer
+- Node.js 22.13.0 or newer (`node:sqlite` is required)
 - No third-party npm packages are required
 
 ## Run locally
@@ -21,7 +21,7 @@ A dependency-free Node.js application that accepts security events, applies dete
 3. Start the app with `npm start` (or `node src/server.js`).
 4. Open `http://127.0.0.1:3000` and sign in with the configured username and password. The default port is 3000; set `PORT` to change it.
 
-The JSON store defaults to `data/platform-store.json`; set `DATA_FILE` to choose another path. The file is local application data and should not be committed or used as a shared production database. The app does not create built-in demo users. Without bootstrap account variables, an empty installation has no login account.
+The SQLite database defaults to `data/platform-store.sqlite`; set `DATABASE_FILE` to choose another path. On first start, the app imports the previous JSON store at `data/platform-store.json` if it exists. Set `LEGACY_DATA_FILE` (or the older `DATA_FILE` variable) to select a different JSON migration source. Migration runs transactionally, verifies stored event hashes, and leaves the original JSON file in place. The app does not create built-in demo users. Without bootstrap account variables, an empty installation has no login account.
 
 ## Checks
 
@@ -42,7 +42,8 @@ The build syntax-checks source and browser JavaScript and writes generated asset
 | `BOOTSTRAP_ANALYST_USERNAME` / `BOOTSTRAP_ANALYST_PASSWORD` | Optional first-run analyst. |
 | `BOOTSTRAP_INGESTOR_USERNAME` / `BOOTSTRAP_INGESTOR_PASSWORD` | Optional first-run event ingestor. |
 | `HOST`, `PORT` | Bind address and port. |
-| `DATA_FILE` | JSON persistence file path. |
+| `DATABASE_FILE` | SQLite database path; defaults to `data/platform-store.sqlite`. |
+| `LEGACY_DATA_FILE` | Existing JSON store to import once; defaults to `data/platform-store.json`. The older `DATA_FILE` variable is accepted as this migration source. |
 | `MAX_BODY_BYTES` | Maximum API request body size. |
 | `CORRELATION_WINDOW_MS` | Event-correlation time window. |
 
@@ -50,7 +51,7 @@ For a hosted deployment, use a supported secret manager, set a stable strong `AU
 
 ## Architecture
 
-The backend is native `node:http` ESM. API routes authenticate and authorize requests, validate events, detect threats, correlate events, and build incident evidence. `src/persistence/store.js` keeps collections in memory and can persist them to a JSON file. `public/` contains the vanilla HTML/CSS/JavaScript analyst interface. See [AGENTS.md](AGENTS.md) and [architecture diagram](docs/architecture.svg).
+The backend is native `node:http` ESM. API routes authenticate and authorize requests, validate events, detect threats, correlate events, and build incident evidence. `src/persistence/store.js` stores application records in SQLite using Node's built-in `node:sqlite` module; the JSON store is retained as a one-time migration source. `public/` contains the vanilla HTML/CSS/JavaScript analyst interface. See [AGENTS.md](AGENTS.md) and [architecture diagram](docs/architecture.svg).
 
 ## Project evidence
 

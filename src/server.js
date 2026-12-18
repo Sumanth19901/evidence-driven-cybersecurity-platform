@@ -13,7 +13,8 @@ export function createApp({ configOverrides = {}, store = null, publicDir = DEFA
   const activeStore =
     store ??
     createStore({
-      filePath: config.dataFile,
+      databasePath: config.databaseFile,
+      legacyJsonPath: config.legacyJsonFile,
       bootstrapUsers: config.bootstrapUsers
     });
   const router = createRouter({ store: activeStore, config, publicDir });

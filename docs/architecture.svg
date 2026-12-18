@@ -68,11 +68,11 @@
   <rect x="32" y="424" width="280" height="190" rx="8" fill="#131c2e" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5,3" />
   <text x="48" y="450" fill="#fde68a" font-family="sans-serif" font-size="14" font-weight="700">Persistence Store</text>
   <text x="48" y="468" fill="#94a3b8" font-family="sans-serif" font-size="12">src/persistence/store.js</text>
-  <text x="48" y="492" fill="#e2e8f0" font-family="sans-serif" font-size="12">Collections: events, incidents,</text>
-  <text x="48" y="510" fill="#e2e8f0" font-family="sans-serif" font-size="12">evidence, auditLogs, users</text>
-  <text x="48" y="538" fill="#cbd5e1" font-family="sans-serif" font-size="12">In-memory arrays + JSON file</text>
-  <text x="48" y="556" fill="#fbbf24" font-family="sans-serif" font-size="12">Basic: full sync rewrite, linear scans,</text>
-  <text x="48" y="574" fill="#fbbf24" font-family="sans-serif" font-size="12">configured bootstrap users only</text>
+  <text x="48" y="492" fill="#e2e8f0" font-family="sans-serif" font-size="12">SQLite tables: events, incidents,</text>
+  <text x="48" y="510" fill="#e2e8f0" font-family="sans-serif" font-size="12">evidence, audit_logs, users</text>
+  <text x="48" y="538" fill="#cbd5e1" font-family="sans-serif" font-size="12">node:sqlite + one-time JSON migration</text>
+  <text x="48" y="556" fill="#fbbf24" font-family="sans-serif" font-size="12">Indexed queries, migrations and</text>
+  <text x="48" y="574" fill="#fbbf24" font-family="sans-serif" font-size="12">transactional writes</text>
 
   <rect x="32" y="638" width="280" height="126" rx="8" fill="#111827" stroke="#64748b" stroke-width="1.5" stroke-dasharray="3,3" />
   <text x="48" y="664" fill="#cbd5e1" font-family="sans-serif" font-size="14" font-weight="700">External Integrations (Planned)</text>

@@ -1,12 +1,13 @@
 # AGENTS.md
 
 ### Stack
-Node.js `>=22` (ESM, zero npm dependencies), `node:http`, `node:crypto`, `node:fs`, `node:test`, JSON file persistence, Vanilla HTML/CSS/ES module dashboard.
+Node.js `>=22.13.0` (ESM, zero npm dependencies), `node:http`, `node:crypto`, `node:fs`, `node:sqlite`, `node:test`, SQLite persistence with a one-time JSON migration, Vanilla HTML/CSS/ES module dashboard.
 
 ### Module map
 - `src/server.js`: `createApp`, `startServer` HTTP server bootstrap.
 - `src/config/env.js`: `loadConfig` runtime and security configuration loader.
-- `src/persistence/store.js`: `createStore` in-memory and atomic JSON persistence store.
+- `src/persistence/store.js`: `createStore` SQLite persistence, transactional JSON migration and event hash verification.
+- `src/persistence/schema.sql`: SQLite tables and query indexes.
 - `src/auth/authService.js`: `hashPassword`, `verifyPassword`, `createToken`, `verifyToken`, `authenticateRequest`, `hasRequiredRole`.
 - `src/api/router.js`: `createRouter` API routing, JSON body parser, error handling, static asset serving.
 - `src/api/routes/healthRoutes.js`: `handleHealth` service health and entity count endpoint.

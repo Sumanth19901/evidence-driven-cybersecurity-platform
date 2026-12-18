@@ -1,129 +1,253 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
 import crypto from 'node:crypto';
 import { hashPassword } from '../auth/authService.js';
 import { verifyEventFingerprint, verifyEventPayloadHash } from '../ingestion/eventValidator.js';
 
+const SCHEMA_PATH = fileURLToPath(new URL('./schema.sql', import.meta.url));
+
+function readPayload(row) {
+  return JSON.parse(row.payload);
+}
+
+function assertStoredEventIntegrity(event) {
+  if (!verifyEventPayloadHash(event)) {
+    throw new Error(`Stored event payload hash verification failed for ${event.id ?? 'unknown event'}`);
+  }
+  if (!verifyEventFingerprint(event)) {
+    throw new Error(`Stored event fingerprint verification failed for ${event.id ?? 'unknown event'}`);
+  }
+  return event;
+}
+
 export function createStore({
+  databasePath = null,
+  legacyJsonPath = null,
   filePath = null,
   bootstrapUsers = []
 } = {}) {
-  const state = {
-    events: [],
-    incidents: [],
-    evidence: [],
-    auditLogs: [],
-    users: []
-  };
+  const resolvedDatabasePath = databasePath ?? filePath ?? ':memory:';
+  if (resolvedDatabasePath !== ':memory:') {
+    fs.mkdirSync(path.dirname(path.resolve(resolvedDatabasePath)), { recursive: true });
+  }
+
+  const database = new DatabaseSync(resolvedDatabasePath);
+  database.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  database.exec(fs.readFileSync(SCHEMA_PATH, 'utf8'));
+
+  function withTransaction(callback) {
+    database.exec('BEGIN IMMEDIATE');
+    try {
+      const result = callback();
+      database.exec('COMMIT');
+      return result;
+    } catch (error) {
+      database.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  const insertEvent = database.prepare(
+    `INSERT INTO events (id, fingerprint, timestamp, event_type, severity, actor, source_ip, host, payload)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+  const insertIncident = database.prepare(
+    `INSERT INTO incidents (id, status, severity, risk_score, first_seen_at, payload)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  );
+  const upsertIncident = database.prepare(
+    `INSERT INTO incidents (id, status, severity, risk_score, first_seen_at, payload)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET status=excluded.status, severity=excluded.severity,
+       risk_score=excluded.risk_score, first_seen_at=excluded.first_seen_at, payload=excluded.payload`
+  );
+  const insertEvidence = database.prepare(
+    `INSERT INTO evidence (id, incident_id, event_id, timestamp, payload) VALUES (?, ?, ?, ?, ?)`
+  );
+  const insertAuditLog = database.prepare(
+    `INSERT INTO audit_logs (id, timestamp, action, actor, target_id, payload) VALUES (?, ?, ?, ?, ?, ?)`
+  );
+  const insertUser = database.prepare(
+    `INSERT INTO users (id, username, role, password_hash) VALUES (?, ?, ?, ?)`
+  );
+
+  function saveEvent(event) {
+    assertStoredEventIntegrity(event);
+    insertEvent.run(
+      event.id,
+      event.fingerprint,
+      event.timestamp,
+      event.eventType,
+      event.severity,
+      event.actor ?? null,
+      event.sourceIp ?? null,
+      event.host ?? null,
+      JSON.stringify(event)
+    );
+  }
+
+  function saveIncidentRecord(incident) {
+    const params = [
+      incident.id,
+      incident.status ?? 'open',
+      incident.severity ?? 'low',
+      Number.isInteger(incident.riskScore) ? incident.riskScore : 0,
+      incident.firstSeenAt ?? '',
+      JSON.stringify(incident)
+    ];
+    insertIncident.run(...params);
+  }
+
+  function saveEvidenceRecord(item) {
+    insertEvidence.run(
+      item.id,
+      item.incidentId,
+      item.eventId,
+      item.timestamp ?? '',
+      JSON.stringify(item)
+    );
+  }
+
+  function saveAuditRecord(entry) {
+    insertAuditLog.run(
+      entry.id,
+      entry.timestamp ?? '',
+      entry.action ?? 'unknown',
+      entry.actor ?? 'unknown',
+      entry.targetId ?? null,
+      JSON.stringify(entry)
+    );
+  }
+
+  function importLegacyStore(legacy) {
+    for (const event of Array.isArray(legacy.events) ? legacy.events : []) saveEvent(event);
+    for (const incident of Array.isArray(legacy.incidents) ? legacy.incidents : []) saveIncidentRecord(incident);
+    for (const item of Array.isArray(legacy.evidence) ? legacy.evidence : []) saveEvidenceRecord(item);
+    for (const entry of Array.isArray(legacy.auditLogs) ? legacy.auditLogs : []) saveAuditRecord(entry);
+    for (const user of Array.isArray(legacy.users) ? legacy.users : []) {
+      insertUser.run(user.id, user.username, user.role, user.passwordHash);
+    }
+  }
 
   function seedBootstrapUsers() {
-    if (state.users.length > 0 || !Array.isArray(bootstrapUsers) || bootstrapUsers.length === 0) return false;
+    if (!Array.isArray(bootstrapUsers) || bootstrapUsers.length === 0) return;
+    const count = database.prepare('SELECT COUNT(*) AS count FROM users').get().count;
+    if (count > 0) return;
     for (const user of bootstrapUsers) {
-      state.users.push({
-        id: `usr-${crypto.randomUUID()}`,
-        username: user.username,
-        role: user.role,
-        passwordHash: hashPassword(user.password)
-      });
+      insertUser.run(`usr-${crypto.randomUUID()}`, user.username, user.role, hashPassword(user.password));
     }
-    return true;
   }
 
-  function load() {
-    if (!filePath || !fs.existsSync(filePath)) {
-      if (seedBootstrapUsers()) save();
+  function migrate() {
+    const alreadyMigrated = database
+      .prepare('SELECT version FROM schema_migrations WHERE version = ?')
+      .get(1);
+    if (alreadyMigrated) {
+      if (database.prepare('SELECT COUNT(*) AS count FROM users').get().count === 0) {
+        withTransaction(seedBootstrapUsers);
+      }
       return;
     }
-    const raw = fs.readFileSync(filePath, 'utf8');
-    if (!raw.trim()) {
-      if (seedBootstrapUsers()) save();
-      return;
+
+    let legacy = null;
+    if (legacyJsonPath && fs.existsSync(legacyJsonPath)) {
+      legacy = JSON.parse(fs.readFileSync(legacyJsonPath, 'utf8'));
+      if (!legacy || typeof legacy !== 'object' || Array.isArray(legacy)) {
+        throw new Error('Legacy JSON store must contain an object');
+      }
     }
-    const parsed = JSON.parse(raw);
-    state.events = Array.isArray(parsed.events) ? parsed.events : [];
-    const invalidEvent = state.events.find((event) => !verifyEventPayloadHash(event));
-    if (invalidEvent) {
-      throw new Error(`Stored event payload hash verification failed for ${invalidEvent.id ?? 'unknown event'}`);
-    }
-    const invalidFingerprint = state.events.find((event) => !verifyEventFingerprint(event));
-    if (invalidFingerprint) {
-      throw new Error(`Stored event fingerprint verification failed for ${invalidFingerprint.id ?? 'unknown event'}`);
-    }
-    state.incidents = Array.isArray(parsed.incidents) ? parsed.incidents : [];
-    state.evidence = Array.isArray(parsed.evidence) ? parsed.evidence : [];
-    state.auditLogs = Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [];
-    state.users = Array.isArray(parsed.users) ? parsed.users : [];
-    if (seedBootstrapUsers()) save();
+
+    withTransaction(() => {
+      if (legacy) importLegacyStore(legacy);
+      seedBootstrapUsers();
+      database.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(
+        1,
+        new Date().toISOString()
+      );
+    });
   }
 
-  function save() {
-    if (!filePath) return;
-    const dir = path.dirname(filePath);
-    fs.mkdirSync(dir, { recursive: true });
-    const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(state, null, 2), 'utf8');
-    fs.renameSync(tmpPath, filePath);
+  try {
+    migrate();
+  } catch (error) {
+    database.close();
+    throw error;
   }
-
-  load();
 
   return {
     getSnapshot() {
       return {
-        events: [...state.events],
-        incidents: [...state.incidents],
-        evidence: [...state.evidence],
-        auditLogs: [...state.auditLogs]
+        events: this.listEvents(),
+        incidents: this.listIncidents(),
+        evidence: database.prepare('SELECT payload FROM evidence ORDER BY rowid').all().map(readPayload),
+        auditLogs: this.listAuditLogs()
       };
     },
+    withTransaction,
     addEvent(event) {
-      state.events.push(event);
-      save();
+      saveEvent(event);
       return event;
     },
     findEventByFingerprint(fingerprint) {
-      return state.events.find((evt) => evt.fingerprint === fingerprint) ?? null;
+      const row = database.prepare('SELECT payload FROM events WHERE fingerprint = ?').get(fingerprint);
+      return row ? assertStoredEventIntegrity(readPayload(row)) : null;
     },
     getEventById(id) {
-      return state.events.find((evt) => evt.id === id) ?? null;
+      const row = database.prepare('SELECT payload FROM events WHERE id = ?').get(id);
+      return row ? assertStoredEventIntegrity(readPayload(row)) : null;
     },
     listEvents() {
-      return [...state.events];
+      return database
+        .prepare('SELECT payload FROM events ORDER BY rowid')
+        .all()
+        .map((row) => assertStoredEventIntegrity(readPayload(row)));
     },
     saveIncident(incident) {
-      const idx = state.incidents.findIndex((item) => item.id === incident.id);
-      if (idx >= 0) {
-        state.incidents[idx] = incident;
-      } else {
-        state.incidents.push(incident);
-      }
-      save();
+      const params = [
+        incident.id,
+        incident.status ?? 'open',
+        incident.severity ?? 'low',
+        Number.isInteger(incident.riskScore) ? incident.riskScore : 0,
+        incident.firstSeenAt ?? '',
+        JSON.stringify(incident)
+      ];
+      upsertIncident.run(...params);
       return incident;
     },
     getIncidentById(id) {
-      return state.incidents.find((item) => item.id === id) ?? null;
+      const row = database.prepare('SELECT payload FROM incidents WHERE id = ?').get(id);
+      return row ? readPayload(row) : null;
     },
     listIncidents() {
-      return [...state.incidents];
+      return database.prepare('SELECT payload FROM incidents ORDER BY rowid').all().map(readPayload);
     },
     addEvidence(item) {
-      state.evidence.push(item);
-      save();
+      saveEvidenceRecord(item);
       return item;
     },
     listEvidenceByIncident(incidentId) {
-      return state.evidence.filter((item) => item.incidentId === incidentId);
+      return database
+        .prepare('SELECT payload FROM evidence WHERE incident_id = ? ORDER BY rowid')
+        .all(incidentId)
+        .map(readPayload);
     },
     addAuditLog(entry) {
-      state.auditLogs.push(entry);
-      save();
+      saveAuditRecord(entry);
       return entry;
     },
     listAuditLogs() {
-      return [...state.auditLogs];
+      return database.prepare('SELECT payload FROM audit_logs ORDER BY rowid').all().map(readPayload);
     },
     getUserByUsername(username) {
-      return state.users.find((u) => u.username === username) ?? null;
+      const row = database
+        .prepare('SELECT id, username, role, password_hash AS passwordHash FROM users WHERE username = ?')
+        .get(username);
+      return row ? { ...row } : null;
+    },
+    close() {
+      database.close();
     }
   };
 }
