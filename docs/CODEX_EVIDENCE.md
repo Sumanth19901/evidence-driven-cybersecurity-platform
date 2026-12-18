@@ -84,8 +84,10 @@ Before presenting this as a public competition entry, review every published fil
 - **Branch:** `codex/phase2-sqlite`.
 - **Inspected existing UI:** The vanilla dashboard already had incident search/severity/status filters, a risk-ranked queue, evidence and timeline details, risk factors, empty and error messages, responsive breakpoints, visible keyboard focus styles, a reduced-motion control, and DOM construction using `textContent`/`replaceChildren` rather than `innerHTML`.
 - **Change:** Added an announced “Loading incidents…” queue state, marked the queue `aria-busy` during the request, disabled refresh while loading, and restored the queue/refresh state after either success or failure. No API contract changed.
-- **Test-first evidence:** New in-memory DOM harness tests in `test/dashboard-ui.test.js` first failed because the queue did not expose loading/busy feedback and left the busy state absent after a failed request. After the fix, both tests passed.
-- **Verification:** `node --test` passed: 37 tests, 0 failures. `node scripts/build.js` succeeded in an isolated temporary copy: 22 JavaScript files checked and 27 output files. The existing `dist/` was not touched. No dependencies were installed and no service or database migration was run.
-- **Fix commit:** `c4e941cd22adfeaa0b92ae387554e4caf4bffa6d`.
+- **Test-first evidence:** New in-memory DOM harness tests in `test/dashboard-ui.test.js` first failed because the queue did not expose loading/busy feedback and left the busy state absent after a failed request. After the fix, the loading and failure-state tests passed. Two more tests characterize the existing empty state and literal-text rendering of untrusted titles; a source assertion guards against `innerHTML` and `insertAdjacentHTML` sinks.
+- **Verification:** `node --test` passed: 39 tests, 0 failures. `node scripts/build.js` succeeded in an isolated temporary copy: 22 JavaScript files checked and 27 output files. The existing `dist/` was not touched. No dependencies were installed and no service or database migration was run.
+- **Commits:**
+  - Incident queue loading/busy state: `c4e941cd22adfeaa0b92ae387554e4caf4bffa6d`
+  - Dashboard state and safe-rendering coverage: `8bda959a8b98911397f6a1e017e8ae5e054ea1e4`
 - **Scope:** This dashboard UX fix is complete. Further changes in Phase 3 are not started; Phase 4 3D visualization and Phase 5 automation/release are not started.
 
