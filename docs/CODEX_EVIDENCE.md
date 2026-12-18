@@ -59,5 +59,20 @@ Before presenting this as a public competition entry, review every published fil
   - Ingestor response minimization: `2efc89596ead935db6d96ab8a9d437105d120aa4`
   - Stored event hash verification: `ba3ce33c645b79a9b747fe3e444be681d6dcb20e`
   - Stored event fingerprint verification: `53fb6a081e03225e0afc6cc94d3a01f142f1df6e`
-- **Scope:** Phase 2 database work, Phase 3 UI work, Phase 4 3D visualization and Phase 5 automation/release work have not been started.
+- **Scope at Phase 1 completion:** Phase 2 database work, Phase 3 UI work, Phase 4 3D visualization and Phase 5 automation/release work had not started.
+
+## Phase 2 — SQLite persistence and API capabilities (2026-12-18)
+
+- **Model:** GPT-6 (Codex runtime).
+- **Reasoning effort:** The runtime did not expose a reasoning-effort label; no value is inferred.
+- **Branch:** `codex/phase2-sqlite`, based on the completed Phase 1 branch. The public `main` branch remains unchanged except for its prior evidence-path redaction.
+- **Changes:** Replaced JSON runtime persistence with built-in `node:sqlite`; added a strict schema and query indexes; added a versioned, transactional import of the legacy JSON collections that leaves the source file intact and verifies event hashes; added rollback-safe transactions for ingestion/correlation and incident review; added optional `page`/`pageSize` SQL pagination for events and incidents while preserving the original no-parameter response shape; added admin-only `GET /api/audit-logs`; updated configuration and setup documentation. The minimum Node engine is now `>=22.13.0` because `node:sqlite` is available without a flag from that version. This module remains experimental in the installed Node 24.14.0 runtime and emits an `ExperimentalWarning`.
+- **Test-first evidence:** The migration test first failed because the current JSON-backed store returned no migrated events; both transaction rollback tests first showed partial writes; pagination tests first showed missing metadata/unpaged results; and the audit endpoint test first received 404.
+- **Verification after each fix:** `node --test` passed at 29, 31, 33, then 34 tests. `node scripts/build.js` succeeded in a temporary copy after each fix, checking 20, 20, 21, then 22 JavaScript files and producing 25, 25, 26, then 27 output files. No dependencies were installed. Tests used in-memory or temporary databases and JSON fixtures; no existing application data was migrated or modified.
+- **Fix commits:**
+  - SQLite schema and JSON migration: `ed0869c28c69c08a25bd29638557e72204e0c852`
+  - Transactional event and incident workflows: `324df530b9bdbe9118bf6808b5fd82f35d056e18`
+  - Event and incident pagination: `f3bd69c54fc7ff46783ed3d59e572172cc8b5374`
+  - Admin-only audit endpoint: `5c018238e498f22031a7e653d2c852c882b38c1c`
+- **Scope:** Phase 3 frontend work, Phase 4 optional 3D visualization, and Phase 5 automation/release work have not been started.
 
