@@ -29,7 +29,7 @@ export function handleGetIncident(id, store) {
   };
 }
 
-export function handleUpdateIncident(id, body, store, user) {
+function handleUpdateIncidentWithinTransaction(id, body, store, user) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return { statusCode: 400, body: { error: 'Request body must be a JSON object' } };
   }
@@ -94,5 +94,9 @@ export function handleUpdateIncident(id, body, store, user) {
     statusCode: 200,
     body: { incident: updated }
   };
+}
+
+export function handleUpdateIncident(id, body, store, user) {
+  return store.withTransaction(() => handleUpdateIncidentWithinTransaction(id, body, store, user));
 }
 

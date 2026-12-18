@@ -46,7 +46,7 @@ function attachRelatedFindingEvents(incident, findings, store) {
   };
 }
 
-export function processSecurityEvent(rawEvent, store, config, actorContext = null) {
+function processSecurityEventWithinTransaction(rawEvent, store, config, actorContext) {
   const ingestionResult = ingestEvent(rawEvent, store, actorContext);
   if (ingestionResult.status === 'duplicate') {
     return {
@@ -114,5 +114,11 @@ export function processSecurityEvent(rawEvent, store, config, actorContext = nul
     findings,
     incident: finalizedIncident
   };
+}
+
+export function processSecurityEvent(rawEvent, store, config, actorContext = null) {
+  return store.withTransaction(() =>
+    processSecurityEventWithinTransaction(rawEvent, store, config, actorContext)
+  );
 }
 
