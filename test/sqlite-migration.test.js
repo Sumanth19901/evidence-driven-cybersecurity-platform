@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -60,6 +61,29 @@ test('createStore migrates the legacy JSON collections into SQLite without chang
   } finally {
     store?.close();
     reopenedStore?.close();
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('createStore treats a blank legacy JSON file as an empty store and seeds the configured first user', () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sqlite-blank-migration-'));
+  const legacyJsonPath = path.join(tempDir, 'platform-store.json');
+  const databasePath = path.join(tempDir, 'platform-store.sqlite');
+  const legacyContents = ' \r\n ';
+  fs.writeFileSync(legacyJsonPath, legacyContents, 'utf8');
+  let store;
+
+  try {
+    store = createStore({
+      databasePath,
+      legacyJsonPath,
+      bootstrapUsers: [{ username: 'admin-test', role: 'admin', password: crypto.randomBytes(24).toString('base64url') }]
+    });
+    assert.equal(store.listEvents().length, 0);
+    assert.equal(store.getUserByUsername('admin-test').role, 'admin');
+    assert.equal(fs.readFileSync(legacyJsonPath, 'utf8'), legacyContents);
+  } finally {
+    store?.close();
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });

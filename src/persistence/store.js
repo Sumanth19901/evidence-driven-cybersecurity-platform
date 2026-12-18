@@ -153,7 +153,8 @@ export function createStore({
 
     let legacy = null;
     if (legacyJsonPath && fs.existsSync(legacyJsonPath)) {
-      legacy = JSON.parse(fs.readFileSync(legacyJsonPath, 'utf8'));
+      const legacyContents = fs.readFileSync(legacyJsonPath, 'utf8');
+      legacy = legacyContents.trim() ? JSON.parse(legacyContents) : {};
       if (!legacy || typeof legacy !== 'object' || Array.isArray(legacy)) {
         throw new Error('Legacy JSON store must contain an object');
       }
