@@ -3,6 +3,12 @@ import { processSecurityEvent } from '../../investigation/investigationPipeline.
 export function handleIngestEvent(body, store, config, user) {
   const result = processSecurityEvent(body, store, config, user);
   const statusCode = result.status === 'duplicate' ? 200 : 201;
+  if (user?.role === 'ingestor') {
+    return {
+      statusCode,
+      body: { status: result.status, eventId: result.event.id }
+    };
+  }
   return {
     statusCode,
     body: result

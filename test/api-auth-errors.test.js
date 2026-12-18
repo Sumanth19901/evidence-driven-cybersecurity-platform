@@ -95,6 +95,10 @@ test('API enforces authentication (401) and RBAC roles (403) across ingestor and
       })
     });
     assert.equal(ingestRes.status, 201);
+    const ingestBody = await ingestRes.json();
+    assert.deepEqual(Object.keys(ingestBody).sort(), ['eventId', 'status']);
+    assert.equal(ingestBody.status, 'ingested');
+    assert.match(ingestBody.eventId, /^evt-/);
 
     const forbiddenIncidents = await fetch(`${baseUrl}/api/incidents`, {
       headers: { Authorization: `Bearer ${ingestorToken}` }
