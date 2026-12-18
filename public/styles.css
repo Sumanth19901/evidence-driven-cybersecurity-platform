@@ -5,7 +5,7 @@
   --border: #2a3a58;
   --text: #e6edf7;
   --muted: #93a4c3;
-  --accent: #3b82f6;
+  --accent: #1d4ed8;
   --critical: #ef4444;
   --high: #f97316;
   --medium: #eab308;
@@ -162,7 +162,7 @@ button.secondary {
   text-transform: uppercase;
 }
 
-.badge-critical { background: var(--critical); color: #fff; }
+.badge-critical { background: var(--critical); color: #111; }
 .badge-high { background: var(--high); color: #111; }
 .badge-medium { background: var(--medium); color: #111; }
 .badge-low { background: var(--low); color: #111; }

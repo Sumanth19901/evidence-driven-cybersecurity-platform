@@ -148,4 +148,30 @@ test('dashboard renders untrusted incident titles as text and does not use inner
   assert.equal(/\.innerHTML\s*=|\.insertAdjacentHTML\s*\(/.test(source), false);
 });
 
+test('dashboard primary action and severity badges meet WCAG AA text contrast', async () => {
+  const css = await readFile(new URL('../public/styles.css', import.meta.url), 'utf8');
+  const rootDeclarations = css.match(/:root\s*\{([^}]+)\}/)?.[1] ?? '';
+  const tokens = Object.fromEntries([...rootDeclarations.matchAll(/--([\w-]+):\s*(#[\da-f]{6})/gi)].map((match) => [match[1], match[2]]));
+  const normalize = (hex) => hex.length === 4 ? `#${[...hex.slice(1)].map((part) => part + part).join('')}` : hex;
+  const luminance = (hex) => hex.match(/[\da-f]{2}/gi)
+    .map((channel) => parseInt(channel, 16) / 255)
+    .map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+  const contrast = (foreground, background) => {
+    const a = luminance(foreground), b = luminance(background);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  };
+  const button = css.match(/button\s*\{([^}]+)\}/)?.[1] ?? '';
+  const buttonBackground = button.match(/background:\s*var\(--([\w-]+)\)/)?.[1];
+  const buttonForeground = normalize(button.match(/color:\s*(#[\da-f]{3}(?:[\da-f]{3})?)/i)?.[1] ?? '');
+  assert.ok(contrast(buttonForeground, tokens[buttonBackground]) >= 4.5, 'primary button text must meet 4.5:1');
+
+  for (const match of css.matchAll(/\.badge-(critical|high|medium|low)\s*\{([^}]+)\}/g)) {
+    const [, severity, declarations] = match;
+    const foreground = normalize(declarations.match(/color:\s*(#[\da-f]{3}(?:[\da-f]{3})?)/i)?.[1] ?? '');
+    const backgroundToken = declarations.match(/background:\s*var\(--([\w-]+)\)/)?.[1];
+    assert.ok(contrast(foreground, tokens[backgroundToken]) >= 4.5, `${severity} badge text must meet 4.5:1`);
+  }
+});
+
 
