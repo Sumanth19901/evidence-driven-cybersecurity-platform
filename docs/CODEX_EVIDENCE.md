@@ -92,3 +92,16 @@ Before presenting this as a public competition entry, review every published fil
   - WCAG AA contrast corrections and regression check: `352e38025a51c9d088a15c57675a909d07150649`
 - **Scope:** This dashboard UX fix is complete. Further changes in Phase 3 are not started; Phase 4 3D visualization and Phase 5 automation/release are not started.
 
+## Phase 4 — Optional Three.js incident graph (2026-12-18)
+
+- **Model:** GPT-6 (Codex runtime).
+- **Reasoning effort:** The runtime did not expose a reasoning-effort label; no value is inferred.
+- **Branch:** `codex/phase2-sqlite`.
+- **Changes:** Replaced the decorative globe with an optional incident graph and a fully populated, keyboard-accessible 2D incident/entity list. `public/graph-model.js` maps `correlationKeys.sourceIps`, `.actors`, `.hosts`, and timeline `sourceIp`, `actor`, `host` into linked nodes; incident nodes use severity colors and risk-ranked selection. The 3D scene caps at the 40 riskiest incidents; the 2D fallback retains all incidents. Selecting an incident or one of its entities opens the existing investigation view. The 3D scene is loaded only after the user selects it, obeys reduced-motion/pause state, supports pointer drag and node tooltips, and falls back to the 2D list if WebGL initialization or its context fails. No API or package manifest contract changed.
+- **Vendored source:** Official Three.js r187 / 0.187.0 ESM modules are stored in `public/vendor/`, with the upstream MIT license and source blob IDs recorded there. Their local Git blob IDs match the fetched upstream blobs. The modules total 2,133,701 bytes and are lazy-loaded; no npm package or remote runtime CDN request was added. The existing same-origin `default-src 'self'` policy is preserved.
+- **Test-first evidence:** Tests first failed when graph modules/view controls were absent, and the fallback completeness test exposed a 40-versus-42 incident omission before its correction. Tests now cover entity mapping/deduplication, timeline recovery, severity colors, 3D scene cap/ranking, selection mapping, node descriptions, local library revision, semantic view controls, WebGL failure fallback, full 2D-list coverage, and opening investigations from the list.
+- **Verification:** `node --test` passed: 53 tests, 0 failures. `node scripts/build.js` succeeded in an isolated temporary copy: 26 JavaScript files checked and 33 output files. `git diff --check` reported no whitespace errors (only the checkout's existing LF-to-CRLF conversion warnings). No dependencies were installed, no service was started, no database was migrated, and no application data changed.
+- **Limit:** WebGL rendering was not visually exercised in a real browser or on a GPU; the no-WebGL fallback was exercised through the DOM harness. Browser/GPU appearance and context-loss behavior still need manual confirmation.
+- **Feature commit:** `ebea55876a4ce74e96ab5d736dca41f64fd1d458`.
+- **Scope:** Phase 5 automation and release work has not started.
+
