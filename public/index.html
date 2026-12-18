@@ -33,7 +33,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span> THREAT FIELD / LIVE MODEL</p>
         <h2 id="hero-title">See the signals.<br /><span>Understand the incident.</span></h2>
-        <p class="hero-description">Follow how security events connect across entities, evidence, and time. The globe is a visual guide; incident facts remain in the investigation workspace.</p>
+        <p class="hero-description">Follow how security events connect across entities, evidence, and time. The 3D graph is optional; incident facts and actions remain available in the investigation workspace.</p>
         <div class="hero-tags" aria-label="Investigation capabilities">
           <span>Entity correlation</span>
           <span>Evidence-linked</span>
@@ -45,48 +45,24 @@
           <span id="motion-note" class="motion-note">Animation is decorative; all controls remain in the page.</span>
         </div>
       </div>
-      <div class="globe-stage" role="group" aria-label="Interactive incident correlation globe">
-        <div class="scene-backdrop" aria-hidden="true"></div>
-        <div class="scene-caption caption-top" aria-hidden="true"><span class="caption-pulse"></span> INCIDENT CORRELATION</div>
-        <div class="orbit orbit-wide" aria-hidden="true"><i></i></div>
-        <div class="orbit orbit-tilt" aria-hidden="true"><i></i></div>
-        <div class="globe-core">
-          <svg viewBox="0 0 320 320" focusable="false" aria-hidden="true">
-            <defs>
-              <radialGradient id="ocean" cx="34%" cy="28%" r="72%">
-                <stop offset="0" stop-color="#1c5974" />
-                <stop offset="0.62" stop-color="#10334e" />
-                <stop offset="1" stop-color="#071522" />
-              </radialGradient>
-              <linearGradient id="land" x1="0" y1="0" x2="1" y2="1">
-                <stop stop-color="#63e6dc" stop-opacity=".85" />
-                <stop offset="1" stop-color="#298b9c" stop-opacity=".48" />
-              </linearGradient>
-              <clipPath id="globe-clip"><circle cx="160" cy="160" r="148" /></clipPath>
-            </defs>
-            <g clip-path="url(#globe-clip)">
-              <circle cx="160" cy="160" r="148" fill="url(#ocean)" />
-              <g fill="url(#land)" stroke="#8cf3e9" stroke-opacity=".25" stroke-width="1.5">
-                <path d="M45 92 61 73 82 69 96 78 116 74 128 84 120 99 106 102 99 116 85 121 80 139 68 145 60 130 52 126 47 111Z" />
-                <path d="m104 151 18 5 13 18-4 18-10 13-3 24-12 24-10-10 2-23-8-16 2-19-8-13 7-18Z" />
-                <path d="m139 83 17-12 19 4 9 11 18 2 17-8 20 8 19 16-5 13-20-1-12 12-17-3-10 10-18-6-10-15-15-3-4-14-18-2Z" />
-                <path d="m169 128 18-8 19 8 12 18-5 22-12 17-8 23-13 16-12-8-6-20-12-18 3-20-8-12Z" />
-                <path d="m234 207 17-7 17 8 10 16-12 13-17-2-12-10Z" />
-              </g>
-              <g fill="none" stroke="#a9edf4" stroke-opacity=".2" stroke-width="1">
-                <ellipse cx="160" cy="160" rx="72" ry="148" />
-                <ellipse cx="160" cy="160" rx="126" ry="148" />
-                <ellipse cx="160" cy="160" rx="148" ry="54" />
-                <ellipse cx="160" cy="160" rx="148" ry="103" />
-              </g>
-            </g>
-            <circle cx="160" cy="160" r="148" fill="none" stroke="#7cebe2" stroke-opacity=".58" />
-          </svg>
-          <div id="globe-data-layer" class="globe-data-layer" role="group" aria-label="Incidents, linked events, and correlated entities"></div>
+      <div class="graph-stage">
+        <div class="graph-controls" role="group" aria-label="Incident graph views">
+          <button id="graph-list-toggle" class="secondary" type="button" aria-pressed="true">2D list</button>
+          <button id="graph-3d-toggle" type="button" aria-pressed="false">Load 3D graph</button>
         </div>
-        <p id="globe-empty" class="globe-empty">Sign in to view incident connections</p>
-        <p id="globe-data-summary" class="scene-caption caption-bottom" role="status" aria-live="polite">Incident graph loads after sign in</p>
-        <div class="scene-legend" aria-hidden="true"><span><i class="legend-cyan"></i> Entity</span><span><i class="legend-violet"></i> Signal</span><span><i class="legend-amber"></i> Incident</span></div>
+        <p id="graph-status" class="graph-status" role="status" aria-live="polite">Sign in to view incident connections.</p>
+        <ul id="graph-2d-list" class="graph-fallback" aria-label="Incident correlation graph, 2D list view">
+          <li class="muted">Sign in to inspect linked incidents and entities.</li>
+        </ul>
+        <div id="graph-3d-viewport" class="graph-3d-viewport" hidden role="img" aria-label="3D incident correlation graph. Use the 2D list view for keyboard navigation."></div>
+        <p class="graph-help">The 3D view is optional. Drag to rotate; select a node to open its incident. All investigation details remain available in the 2D list.</p>
+        <div class="graph-legend" aria-label="Graph node colors">
+          <span><i class="legend-critical"></i> Critical</span>
+          <span><i class="legend-high"></i> High</span>
+          <span><i class="legend-medium"></i> Medium</span>
+          <span><i class="legend-low"></i> Low</span>
+          <span><i class="legend-entity"></i> Entity</span>
+        </div>
       </div>
     </section>
 

@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ### Stack
-Node.js `>=22.13.0` (ESM, zero npm dependencies), `node:http`, `node:crypto`, `node:fs`, `node:sqlite`, `node:test`, SQLite persistence with a one-time JSON migration, Vanilla HTML/CSS/ES module dashboard.
+Node.js `>=22.13.0` (ESM, zero npm dependencies), `node:http`, `node:crypto`, `node:fs`, `node:sqlite`, `node:test`, SQLite persistence with a one-time JSON migration, Vanilla HTML/CSS/ES module dashboard, optional locally vendored Three.js graph.
 
 ### Module map
 - `src/server.js`: `createApp`, `startServer` HTTP server bootstrap.
@@ -30,12 +30,15 @@ Node.js `>=22.13.0` (ESM, zero npm dependencies), `node:http`, `node:crypto`, `n
 - `public/index.html`: SOC dashboard markup for login, ingestion, incident queue, and investigation view.
 - `public/styles.css`: dark-theme layout and severity badge styling for the dashboard.
 - `public/app.js`: browser client logic for auth, event submission, incident inspection, and analyst review.
+- `public/graph-model.js`: `buildGraphModel` maps incident correlation keys and timeline entities into risk-ranked graph nodes and links.
+- `public/graph3d.js`: `mountIncidentGraph`, `layoutGraphNodes`, and `resolveIncidentSelection` optional WebGL graph renderer with cleanup and pointer selection.
+- `public/vendor/`: pinned Three.js r187 ESM build and MIT license; imported only when the user selects the 3D view.
 
 ### Commands
 - Install dependencies: `npm install` (no-op; zero third-party dependencies).
 - Start application: `npm start` (runs `node src/server.js`).
 - Run tests: `node --test` (or `npm test`).
-- Build application: `npm run build` (runs `node scripts/build.js`).
+- Build application: `npm run build` (runs `node scripts/build.js`, syntax-checks local browser modules, and copies vendored assets into `dist/`).
 
 ### Engineering rules
 1. Write characterization tests before changing existing behaviour.

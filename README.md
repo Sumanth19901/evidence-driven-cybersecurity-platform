@@ -1,11 +1,11 @@
 # Evidence-Driven Cybersecurity Investigation Platform
 
-A dependency-free Node.js application that accepts security events, applies deterministic detection rules, groups related events into incidents, and presents evidence, timelines, risk scores, and response recommendations in a browser dashboard.
+A Node.js application with no npm runtime dependencies that accepts security events, applies deterministic detection rules, groups related events into incidents, and presents evidence, timelines, risk scores, and response recommendations in a browser dashboard.
 
 ## Requirements
 
 - Node.js 22.13.0 or newer (`node:sqlite` is required)
-- No third-party npm packages are required
+- No third-party npm packages are required. The optional 3D graph uses locally vendored Three.js files under `public/vendor/`.
 
 Node's built-in SQLite module is still experimental and may emit an `ExperimentalWarning`; see the [Node.js SQLite documentation](https://nodejs.org/api/sqlite.html).
 
@@ -24,6 +24,8 @@ Node's built-in SQLite module is still experimental and may emit an `Experimenta
 4. Open `http://127.0.0.1:3000` and sign in with the configured username and password. The default port is 3000; set `PORT` to change it.
 
 The SQLite database defaults to `data/platform-store.sqlite`; set `DATABASE_FILE` to choose another path. On first start, the app imports the previous JSON store at `data/platform-store.json` if it exists. Set `LEGACY_DATA_FILE` (or the older `DATA_FILE` variable) to select a different JSON migration source. Migration runs transactionally, verifies stored event hashes, and leaves the original JSON file in place. The app does not create built-in demo users. Without bootstrap account variables, an empty installation has no login account.
+
+The analyst dashboard includes an optional 3D incident graph. It loads the locally vendored Three.js r187 modules only when selected; the accessible 2D incident/entity list remains available without WebGL. No browser request to a third-party CDN is made. The upstream MIT license and pinned source tag are recorded in `public/vendor/`.
 
 ## Checks
 
@@ -49,7 +51,7 @@ The build syntax-checks source and browser JavaScript and writes generated asset
 | `MAX_BODY_BYTES` | Maximum API request body size. |
 | `CORRELATION_WINDOW_MS` | Event-correlation time window. |
 
-For a hosted deployment, use a supported secret manager, set a stable strong `AUTH_SECRET`, provision accounts securely, use HTTPS and a durable private data store, and review security before exposing the service publicly. This repository ships a single-process JSON-backed application and should be treated as a local/demo platform pending production hardening.
+For a hosted deployment, use a supported secret manager, set a stable strong `AUTH_SECRET`, provision accounts securely, use HTTPS and a durable private data store, and review security before exposing the service publicly. This repository ships a single-process SQLite-backed application and should be treated as a local/demo platform pending production hardening.
 
 ## Architecture
 

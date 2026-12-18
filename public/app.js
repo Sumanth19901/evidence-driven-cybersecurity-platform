@@ -1,7 +1,12 @@
+import { buildGraphModel } from './graph-model.js';
+
 let authToken = null;
 let currentUser = null;
 let selectedIncidentId = null;
 let allIncidents = [];
+let graphMode = 'list';
+let graphRenderer = null;
+let graphLoadGeneration = 0;
 
 const loginForm = document.getElementById('login-form');
 const sessionInfo = document.getElementById('session-info');
@@ -17,9 +22,11 @@ const incidentSeverityFilter = document.getElementById('incident-severity-filter
 const incidentStatusFilter = document.getElementById('incident-status-filter');
 const clearIncidentFilters = document.getElementById('clear-incident-filters');
 const incidentFilterSummary = document.getElementById('incident-filter-summary');
-const globeDataLayer = document.getElementById('globe-data-layer');
-const globeEmpty = document.getElementById('globe-empty');
-const globeDataSummary = document.getElementById('globe-data-summary');
+const graphListToggle = document.getElementById('graph-list-toggle');
+const graph3dToggle = document.getElementById('graph-3d-toggle');
+const graphList = document.getElementById('graph-2d-list');
+const graph3dViewport = document.getElementById('graph-3d-viewport');
+const graphStatus = document.getElementById('graph-status');
 const motionToggle = document.getElementById('motion-toggle');
 const reducedMotionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -82,191 +89,113 @@ function updateAuthUI() {
   });
 }
 
-function renderThreatGlobe(incidents, authenticated = true, loadError = false) {
-  const maxIncidents = 8;
-  const visibleIncidents = incidents.slice(0, maxIncidents);
-  const nodes = new Map();
-  const edges = [];
-  const edgeKeys = new Set();
-  const allEventIds = new Set();
-  const allEntityKeys = new Set();
-
-  function addNode(key, type, label, description, incidentId, subtype = '') {
-    let node = nodes.get(key);
-    if (!node) {
-      node = { key, type, subtype, label, description, incidentIds: [] };
-      nodes.set(key, node);
-    }
-    if (incidentId && !node.incidentIds.includes(incidentId)) {
-      node.incidentIds.push(incidentId);
-    }
-    return node;
+function renderIncidentGraph(incidents, authenticated = true, loadError = false) {
+  if ((!authenticated || loadError || incidents.length === 0) && graphMode === '3d') {
+    setGraphListView();
   }
+  const model = buildGraphModel(incidents, { maxIncidents: Infinity });
+  const sceneModel = buildGraphModel(incidents);
+  graphList.replaceChildren();
+  graph3dToggle.disabled = !authenticated || incidents.length === 0;
 
-  function addEdge(from, to, type) {
-    if (from === to) return;
-    const edgeKey = `${from}|${to}`;
-    if (edgeKeys.has(edgeKey)) return;
-    edgeKeys.add(edgeKey);
-    edges.push({ from, to, type });
-  }
-
-  function entityKey(type, value) {
-    if (typeof value !== 'string' || !value.trim() || value === 'unknown') return null;
-    return `entity:${type}:${value}`;
-  }
-
-  for (const incident of incidents) {
-    for (const eventId of incident.eventIds ?? []) {
-      if (eventId) allEventIds.add(eventId);
-    }
-    const keys = incident.correlationKeys ?? {};
-    for (const [type, values] of Object.entries({
-      host: keys.hosts ?? [],
-      actor: keys.actors ?? [],
-      sourceIp: keys.sourceIps ?? []
-    })) {
-      for (const value of values) {
-        const key = entityKey(type, value);
-        if (key) allEntityKeys.add(key);
-      }
-    }
-    for (const step of incident.timeline ?? []) {
-      for (const [type, value] of Object.entries({
-        host: step.host,
-        actor: step.actor,
-        sourceIp: step.sourceIp
-      })) {
-        const key = entityKey(type, value);
-        if (key) allEntityKeys.add(key);
-      }
-    }
-  }
-
-  for (const incident of visibleIncidents) {
-    const incidentKey = `incident:${incident.id}`;
-    addNode(
-      incidentKey,
-      'incident',
-      incident.title || incident.id,
-      `Incident ${incident.title || incident.id}; ${incident.severity} severity; risk ${incident.riskScore}/100; ${incident.status}; ${(incident.eventIds ?? []).length} linked events`,
-      incident.id
-    );
-
-    const timeline = Array.isArray(incident.timeline) ? incident.timeline.slice(-2) : [];
-    for (const [eventIndex, step] of timeline.entries()) {
-      const eventId = step.eventId ?? (incident.eventIds ?? [])[eventIndex];
-      if (!eventId) continue;
-      const eventKey = `event:${eventId}`;
-      const eventLabel = step.eventType || 'Security event';
-      addNode(
-        eventKey,
-        'event',
-        eventLabel,
-        `Event ${eventLabel}; ${step.timestamp || 'time unavailable'}; host ${step.host || 'unknown'}; source ${step.sourceIp || 'unknown'}`,
-        incident.id
-      );
-      addEdge(incidentKey, eventKey, 'event');
-
-      for (const [type, value] of Object.entries({
-        host: step.host,
-        actor: step.actor,
-        sourceIp: step.sourceIp
-      })) {
-        const key = entityKey(type, value);
-        if (!key) continue;
-        addNode(key, 'entity', value, `${type === 'sourceIp' ? 'Source IP' : type} ${value}`, incident.id, type);
-        addEdge(eventKey, key, 'entity');
-      }
-    }
-
-    const correlationKeys = incident.correlationKeys ?? {};
-    for (const [type, values] of Object.entries({
-      host: correlationKeys.hosts ?? [],
-      actor: correlationKeys.actors ?? [],
-      sourceIp: correlationKeys.sourceIps ?? []
-    })) {
-      for (const value of values) {
-        const key = entityKey(type, value);
-        if (!key) continue;
-        addNode(key, 'entity', value, `${type === 'sourceIp' ? 'Source IP' : type} ${value}`, incident.id, type);
-        addEdge(incidentKey, key, 'entity');
-      }
-    }
-
-    if (!timeline.length) {
-      for (const eventId of (incident.eventIds ?? []).slice(-2)) {
-        const eventKey = `event:${eventId}`;
-        addNode(eventKey, 'event', 'Linked event', `Linked event ${eventId}`, incident.id);
-        addEdge(incidentKey, eventKey, 'event');
-      }
-    }
-  }
-
-  globeDataLayer.replaceChildren();
-  const links = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  links.setAttribute('viewBox', '0 0 100 100');
-  links.setAttribute('aria-hidden', 'true');
-  links.classList.add('globe-links');
-
-  const positioned = [...nodes.values()].map((node, index, allNodes) => {
-    const angle = index * Math.PI * (3 - Math.sqrt(5));
-    const vertical = 1 - (2 * (index + 0.5)) / allNodes.length;
-    const radius = Math.sqrt(1 - vertical * vertical);
-    const x = Math.cos(angle) * radius;
-    const z = Math.sin(angle) * radius;
-    const point = { x: 50 + x * 39, y: 50 - vertical * 39, depth: z };
-    return { ...node, point };
-  });
-  const positionsByKey = new Map(positioned.map((node) => [node.key, node.point]));
-
-  for (const edge of edges) {
-    const from = positionsByKey.get(edge.from);
-    const to = positionsByKey.get(edge.to);
-    if (!from || !to) continue;
-    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-    line.setAttribute('x1', from.x.toFixed(2));
-    line.setAttribute('y1', from.y.toFixed(2));
-    line.setAttribute('x2', to.x.toFixed(2));
-    line.setAttribute('y2', to.y.toFixed(2));
-    line.classList.add(edge.type === 'event' ? 'link-event' : 'link-entity');
-    links.appendChild(line);
-  }
-
-  globeDataLayer.appendChild(links);
-  for (const node of positioned) {
-    const marker = el('button', `globe-node globe-node--${node.type}`);
-    marker.type = 'button';
-    marker.style.left = `${node.point.x}%`;
-    marker.style.top = `${node.point.y}%`;
-    marker.style.opacity = String(0.52 + ((node.point.depth + 1) / 2) * 0.48);
-    marker.style.zIndex = String(2 + Math.round((node.point.depth + 1) * 3));
-    marker.setAttribute('aria-label', node.description);
-    marker.title = node.description;
-
-    const glyph = node.type === 'incident' ? 'I' : node.type === 'event' ? 'E' : node.subtype === 'sourceIp' ? 'IP' : node.subtype === 'host' ? 'H' : 'A';
-    marker.append(el('span', 'globe-node-glyph', glyph), el('span', 'globe-node-label', node.label));
-    marker.addEventListener('click', () => openIncidentFromGlobe(node.incidentIds[0]));
-    globeDataLayer.appendChild(marker);
-  }
-
-  globeEmpty.classList.toggle('is-hidden', authenticated && incidents.length > 0 && !loadError);
   if (!authenticated) {
-    globeEmpty.textContent = 'Sign in to view incident connections';
-    globeDataSummary.textContent = 'Incident graph loads after sign in';
-  } else if (loadError) {
-    globeEmpty.textContent = 'Incident data could not be loaded';
-    globeDataSummary.textContent = 'Check your session and refresh';
-  } else if (incidents.length === 0) {
-    globeEmpty.textContent = 'No correlated incidents yet';
-    globeDataSummary.textContent = 'No incident-linked signals';
-  } else {
-    const clippedNote = incidents.length > maxIncidents ? ` · showing ${maxIncidents} highest risk` : '';
-    globeDataSummary.textContent = `${incidents.length} incidents · ${allEventIds.size} linked events · ${allEntityKeys.size} entities${clippedNote}`;
+    graphStatus.textContent = 'Sign in to view incident connections.';
+    graphList.appendChild(el('li', 'muted', 'Sign in to inspect linked incidents and entities.'));
+    return;
+  }
+  if (loadError) {
+    graphStatus.textContent = 'Incident graph could not be loaded.';
+    graphList.appendChild(el('li', 'muted', 'Check your session and refresh the dashboard.'));
+    return;
+  }
+  if (model.nodes.length === 0) {
+    graphStatus.textContent = 'No correlated incidents yet.';
+    graphList.appendChild(el('li', 'muted', 'No incident-linked signals are available.'));
+    return;
+  }
+
+  const nodesById = new Map(model.nodes.map((node) => [node.id, node]));
+  const incidentNodes = model.nodes.filter((node) => node.kind === 'incident');
+  for (const incident of incidentNodes) {
+    const item = el('li', 'graph-incident');
+    const select = el('button', 'graph-incident-select');
+    select.type = 'button';
+    const badge = el('span', `badge badge-${incident.severity}`, incident.severity);
+    const title = el('strong', '', incident.label);
+    const meta = el('span', 'muted', `Risk ${incident.riskScore}/100 · ${incident.severity} · ${incident.incidentId}`);
+    select.append(badge, title, meta);
+    select.addEventListener('click', () => openIncidentFromGraph(incident.incidentId));
+    item.appendChild(select);
+
+    const entities = model.edges
+      .filter((edge) => edge.sourceId === incident.id)
+      .map((edge) => nodesById.get(edge.targetId))
+      .filter(Boolean);
+    if (entities.length) {
+      const entityList = document.createElement('ul');
+      entityList.className = 'graph-entity-list';
+      for (const entity of entities) {
+        const entityType = entity.entityType === 'sourceIp' ? 'Source IP' : entity.entityType === 'actor' ? 'User / actor' : 'Host';
+        entityList.appendChild(el('li', '', `${entityType}: ${entity.label}`));
+      }
+      item.appendChild(entityList);
+    }
+    graphList.appendChild(item);
+  }
+
+  const omitted = graphMode === '3d' && sceneModel.omittedIncidents ? ` · showing ${sceneModel.nodes.filter((node) => node.kind === 'incident').length} highest-risk incidents` : '';
+  graphStatus.textContent = `${incidents.length} incidents · ${model.nodes.filter((node) => node.kind === 'entity').length} linked entities${omitted}`;
+  if (graphMode === '3d') void show3dView();
+}
+
+function setGraphListView(message) {
+  graphLoadGeneration += 1;
+  graphMode = 'list';
+  graphRenderer?.dispose();
+  graphRenderer = null;
+  graph3dViewport.replaceChildren();
+  graph3dViewport.hidden = true;
+  graphList.hidden = false;
+  graphListToggle.setAttribute('aria-pressed', 'true');
+  graph3dToggle.setAttribute('aria-pressed', 'false');
+  graph3dToggle.disabled = !authToken || allIncidents.length === 0;
+  if (message) graphStatus.textContent = message;
+}
+
+async function show3dView() {
+  if (!authToken || allIncidents.length === 0) return;
+  const generation = ++graphLoadGeneration;
+  graphMode = '3d';
+  graphList.hidden = true;
+  graph3dViewport.hidden = false;
+  graphListToggle.setAttribute('aria-pressed', 'false');
+  graph3dToggle.setAttribute('aria-pressed', 'true');
+  graph3dToggle.disabled = true;
+  graphStatus.textContent = 'Loading local 3D graph…';
+  graphRenderer?.dispose();
+  graphRenderer = null;
+  try {
+    const [THREE, rendererModule] = await Promise.all([
+      import('./vendor/three.module.js'),
+      import('./graph3d.js')
+    ]);
+    if (generation !== graphLoadGeneration || graphMode !== '3d') return;
+    const model = buildGraphModel(allIncidents);
+    graphRenderer = rendererModule.mountIncidentGraph(THREE, graph3dViewport, model, {
+      onSelect: openIncidentFromGraph,
+      onUnavailable: () => setGraphListView('3D rendering stopped. Showing the 2D list.')
+    });
+    graph3dToggle.disabled = false;
+    graphStatus.textContent = `3D graph loaded with ${model.nodes.length} nodes. Drag to rotate; select a node to open its incident.`;
+    if (model.omittedIncidents) graphStatus.textContent += ` Showing the ${model.nodes.filter((node) => node.kind === 'incident').length} highest-risk incidents.`;
+  } catch {
+    if (generation === graphLoadGeneration) {
+      setGraphListView('3D is unavailable in this browser. Showing the 2D list.');
+    }
   }
 }
 
-function openIncidentFromGlobe(incidentId) {
+function openIncidentFromGraph(incidentId) {
   if (!incidentId) return;
   loadIncidentDetail(incidentId);
   document.getElementById('investigation').scrollIntoView({
@@ -353,7 +282,7 @@ async function loadIncidents() {
     allIncidents = [];
     refreshBtn.disabled = false;
     incidentsList.setAttribute('aria-busy', 'false');
-    renderThreatGlobe([], false);
+    renderIncidentGraph([], false);
     renderIncidents();
     return;
   }
@@ -365,11 +294,11 @@ async function loadIncidents() {
   try {
     const data = await apiFetch('/api/incidents');
     allIncidents = Array.isArray(data.incidents) ? data.incidents : [];
-    renderThreatGlobe(allIncidents);
+    renderIncidentGraph(allIncidents);
     renderIncidents();
   } catch (err) {
     allIncidents = [];
-    renderThreatGlobe([], true, true);
+    renderIncidentGraph([], true, true);
     incidentFilterSummary.textContent = 'Unable to load incidents.';
     incidentsList.replaceChildren(el('p', 'muted', err.message));
   } finally {
@@ -536,6 +465,7 @@ logoutBtn.addEventListener('click', () => {
   authToken = null;
   currentUser = null;
   selectedIncidentId = null;
+  setGraphListView();
   updateAuthUI();
   loadIncidents();
   incidentDetail.replaceChildren(el('p', 'muted', 'Signed out.'));
@@ -577,6 +507,8 @@ ingestForm.addEventListener('submit', async (e) => {
 });
 
 refreshBtn.addEventListener('click', loadIncidents);
+graphListToggle.addEventListener('click', () => setGraphListView());
+graph3dToggle.addEventListener('click', show3dView);
 incidentSearch.addEventListener('input', renderIncidents);
 incidentSeverityFilter.addEventListener('change', renderIncidents);
 incidentStatusFilter.addEventListener('change', renderIncidents);
@@ -586,5 +518,6 @@ clearIncidentFilters.addEventListener('click', () => {
   incidentStatusFilter.value = 'all';
   renderIncidents();
 });
+renderIncidentGraph([], false);
 updateAuthUI();
 
