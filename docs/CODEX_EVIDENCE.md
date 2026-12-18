@@ -77,3 +77,15 @@ Before presenting this as a public competition entry, review every published fil
   - Blank legacy JSON compatibility: `d422beed45e45ee31151d5a7dbc6b569f2a5a03d`
 - **Scope:** Phase 3 frontend work, Phase 4 optional 3D visualization, and Phase 5 automation/release work have not been started.
 
+## Phase 3 — Analyst dashboard UX (2026-12-18)
+
+- **Model:** GPT-6 (Codex runtime).
+- **Reasoning effort:** The runtime did not expose a reasoning-effort label; no value is inferred.
+- **Branch:** `codex/phase2-sqlite`.
+- **Inspected existing UI:** The vanilla dashboard already had incident search/severity/status filters, a risk-ranked queue, evidence and timeline details, risk factors, empty and error messages, responsive breakpoints, visible keyboard focus styles, a reduced-motion control, and DOM construction using `textContent`/`replaceChildren` rather than `innerHTML`.
+- **Change:** Added an announced “Loading incidents…” queue state, marked the queue `aria-busy` during the request, disabled refresh while loading, and restored the queue/refresh state after either success or failure. No API contract changed.
+- **Test-first evidence:** New in-memory DOM harness tests in `test/dashboard-ui.test.js` first failed because the queue did not expose loading/busy feedback and left the busy state absent after a failed request. After the fix, both tests passed.
+- **Verification:** `node --test` passed: 37 tests, 0 failures. `node scripts/build.js` succeeded in an isolated temporary copy: 22 JavaScript files checked and 27 output files. The existing `dist/` was not touched. No dependencies were installed and no service or database migration was run.
+- **Fix commit:** `c4e941cd22adfeaa0b92ae387554e4caf4bffa6d`.
+- **Scope:** This dashboard UX fix is complete. Further changes in Phase 3 are not started; Phase 4 3D visualization and Phase 5 automation/release are not started.
+
