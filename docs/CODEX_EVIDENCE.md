@@ -49,14 +49,15 @@ Before presenting this as a public competition entry, review every published fil
 - **Model:** GPT-6 (Codex runtime).
 - **Reasoning effort:** The runtime did not expose a reasoning-effort label; no value is inferred.
 - **Branch:** `codex/phase1-backend-bugs`, based on the sanitized public `main` history. No local credential-bearing history was pushed.
-- **Changes:** `RULE-001` counts `auth_failure` events whose normalized outcome is `unknown`; `RULE-004` recognizes `powershell` and `powershell.exe` with `-e`, `-enc`, or `-EncodedCommand`; the netcat signature now requires a word boundary, avoiding the `rsync -e` false positive; ingestor ingestion responses contain only `status` and `eventId` while analyst/admin responses retain their existing shape; JSON-store startup verifies event payload hashes and rejects modified event records.
-- **Test-first evidence:** Each of the five regression tests was run before its behavior change and failed on the reported bug (missing RULE-001 finding; missed `powershell -e`; `rsync -e` incorrectly matched; ingestor response contained `event`, `findings`, and `incident`; tampered event loaded without error).
-- **Verification after each fix:** `node --test` passed at 25, 26, 27, 27, then 28 tests respectively. `node scripts/build.js` succeeded after each fix in an isolated temporary copy, checking 20 JavaScript files and producing 24 files; the checkout's existing `dist/` was preserved.
+- **Changes:** `RULE-001` counts `auth_failure` events whose normalized outcome is `unknown`; `RULE-004` recognizes `powershell` and `powershell.exe` with `-e`, `-enc`, or `-EncodedCommand`; the netcat signature now requires a word boundary, avoiding the `rsync -e` false positive; ingestor ingestion responses contain only `status` and `eventId` while analyst/admin responses retain their existing shape; JSON-store startup verifies event payload hashes and fingerprints and rejects modified event records.
+- **Test-first evidence:** Each regression scenario was run before its behavior change and failed on the reported bug: missing RULE-001 finding; missed `powershell -e`; `rsync -e` incorrectly matched; ingestor response contained `event`, `findings`, and `incident`; tampered event payload loaded without error; tampered event fingerprint loaded without error.
+- **Verification after each fix:** `node --test` passed at 25, 26, 27, 27, 28, then 28 tests respectively. `node scripts/build.js` succeeded after each fix in an isolated temporary copy, checking 20 JavaScript files and producing 24 files; the checkout's existing `dist/` was preserved.
 - **Fix commits:**
   - Brute-force failures without outcomes: `c78bd0a165845e2ccdf92043cb1737d2860b3183`
   - Encoded PowerShell variants: `ff4c84ae7786030b2d897872c5a87d9f4e21e938`
   - `rsync -e` false-positive correction: `2dcd4e7dd149ed71699f6834ff8e49dc59e785b0`
   - Ingestor response minimization: `2efc89596ead935db6d96ab8a9d437105d120aa4`
   - Stored event hash verification: `ba3ce33c645b79a9b747fe3e444be681d6dcb20e`
+  - Stored event fingerprint verification: `53fb6a081e03225e0afc6cc94d3a01f142f1df6e`
 - **Scope:** Phase 2 database work, Phase 3 UI work, Phase 4 3D visualization and Phase 5 automation/release work have not been started.
 
