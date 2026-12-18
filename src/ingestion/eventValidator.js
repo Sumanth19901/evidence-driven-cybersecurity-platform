@@ -19,6 +19,38 @@ function normalizeString(value, fallback = null) {
   return trimmed.length > 0 ? trimmed : fallback;
 }
 
+function hashNormalizedEvent(normalized) {
+  return crypto.createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
+}
+
+export function verifyEventPayloadHash(event) {
+  if (!event || typeof event !== 'object' || Array.isArray(event)) return false;
+  if (typeof event.payloadHash !== 'string' || !/^[a-f0-9]{64}$/.test(event.payloadHash)) return false;
+
+  const normalized = {
+    externalId: event.externalId ?? null,
+    eventType: event.eventType,
+    source: event.source,
+    timestamp: event.timestamp,
+    actor: event.actor,
+    sourceIp: event.sourceIp ?? null,
+    host: event.host ?? null,
+    targetResource: event.targetResource ?? null,
+    action: event.action,
+    outcome: event.outcome,
+    severity: event.severity,
+    assetCriticality: event.assetCriticality,
+    bytesOut: event.bytesOut,
+    commandLine: event.commandLine ?? null,
+    details:
+      event.details && typeof event.details === 'object' && !Array.isArray(event.details)
+        ? event.details
+        : {}
+  };
+
+  return hashNormalizedEvent(normalized) === event.payloadHash;
+}
+
 export function validateAndNormalizeEvent(rawEvent) {
   if (!rawEvent || typeof rawEvent !== 'object' || Array.isArray(rawEvent)) {
     throw new ValidationError('Event payload must be a JSON object');
@@ -81,10 +113,7 @@ export function validateAndNormalizeEvent(rawEvent) {
         : {}
   };
 
-  const payloadHash = crypto
-    .createHash('sha256')
-    .update(JSON.stringify(normalized))
-    .digest('hex');
+  const payloadHash = hashNormalizedEvent(normalized);
 
   const fingerprintSource = normalized.externalId
     ? `${normalized.source}:${normalized.externalId}`

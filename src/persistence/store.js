@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { hashPassword } from '../auth/authService.js';
+import { verifyEventPayloadHash } from '../ingestion/eventValidator.js';
 
 export function createStore({
   filePath = null,
@@ -40,6 +41,10 @@ export function createStore({
     }
     const parsed = JSON.parse(raw);
     state.events = Array.isArray(parsed.events) ? parsed.events : [];
+    const invalidEvent = state.events.find((event) => !verifyEventPayloadHash(event));
+    if (invalidEvent) {
+      throw new Error(`Stored event payload hash verification failed for ${invalidEvent.id ?? 'unknown event'}`);
+    }
     state.incidents = Array.isArray(parsed.incidents) ? parsed.incidents : [];
     state.evidence = Array.isArray(parsed.evidence) ? parsed.evidence : [];
     state.auditLogs = Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [];
