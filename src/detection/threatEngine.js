@@ -2,7 +2,7 @@ const SUSPICIOUS_COMMAND_PATTERNS = [
   /\bpowershell(?:\.exe)?\s+-(?:e|enc|encodedcommand)\b/i,
   /mimikatz/i,
   /curl\s+.*\|\s*(sh|bash)/i,
-  /nc\s+-e/i,
+  /\bnc\s+-e\b/i,
   /certutil\s+-urlcache/i
 ];
 
