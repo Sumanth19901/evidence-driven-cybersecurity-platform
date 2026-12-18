@@ -118,4 +118,34 @@ test('dashboard restores refresh and shows a useful state after an incident load
   assert.match(elements.get('incidents-list').textContent, /Service unavailable/);
 });
 
+test('dashboard gives a clear empty state when no incidents are returned', async () => {
+  const elements = await loadDashboard(async (url) => url === '/api/auth/login'
+    ? { ok: true, json: async () => ({ token: 'test-token', user: { username: 'analyst', role: 'analyst' } }) }
+    : { ok: true, json: async () => ({ incidents: [] }) });
+  elements.get('username-input').value = 'analyst';
+  elements.get('password-input').value = 'example';
+
+  await elements.get('login-form').dispatch('submit');
+
+  assert.match(elements.get('incidents-list').textContent, /No incidents recorded yet/);
+});
+
+test('dashboard renders untrusted incident titles as text and does not use innerHTML', async () => {
+  const title = '<img src=x onerror=alert(1)>';
+  const elements = await loadDashboard(async (url) => url === '/api/auth/login'
+    ? { ok: true, json: async () => ({ token: 'test-token', user: { username: 'analyst', role: 'analyst' } }) }
+    : {
+      ok: true,
+      json: async () => ({ incidents: [{ id: 'inc-1', title, severity: 'high', riskScore: 70, status: 'open', eventIds: [] }] })
+    });
+  elements.get('username-input').value = 'analyst';
+  elements.get('password-input').value = 'example';
+
+  await elements.get('login-form').dispatch('submit');
+
+  assert.equal(elements.get('incidents-list').textContent.includes(title), true);
+  const source = await readFile(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.equal(/\.innerHTML\s*=|\.insertAdjacentHTML\s*\(/.test(source), false);
+});
+
 
